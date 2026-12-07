@@ -296,10 +296,21 @@ class DictationSession(
         runCatching { encoder.flush() }
     }
 
+    /** Under [lock]. A file that can't be read fails the segment, so the dictation still ends. */
     private fun resend(seg: Segment) {
+        val bytes = try {
+            seg.file.readBytes()
+        } catch (e: java.io.IOException) {
+            android.util.Log.w(TAG, "segment ${seg.index} audio unreadable", e)
+            seg.attempt++ // a late answer from the old session is ignored
+            seg.recognizer = null
+            seg.result = Result.failure(e)
+            reportIfDone()
+            return
+        }
         val r = connect(seg)
         seg.recognizer = r
-        r.feed(seg.file.readBytes())
+        r.feed(bytes)
         r.finish()
     }
 
@@ -315,8 +326,9 @@ class DictationSession(
             android.util.Log.w(TAG, "segment ${seg.index} came back as a refusal, ${seg.refusals + 1} time(s)")
             // Rambler's model, not the words: sent again it usually transcribes. A second
             // refusal fails the segment with its audio kept, for [retry].
-            if (++seg.refusals == 1 && !seg.recording) {
-                resend(seg)
+            if (++seg.refusals == 1) {
+                // Still recording, the whole file goes once the segment ends, as for a failure.
+                if (seg.recording) seg.recognizer = null else resend(seg)
                 return
             }
             seg.result = Result.failure(Refused())
@@ -465,11 +477,16 @@ internal class Microphone : PcmSource {
  * count, so a dictation that mentions language models keeps its words.
  */
 internal fun isRefusal(text: String): Boolean =
-    text.length < 300 && REFUSAL.containsMatchIn(text)
+    text.length < 300 && SELF.containsMatchIn(text) && CANT.containsMatchIn(text)
 
-private val REFUSAL = Regex(
-    "(just|only) an? (large )?language model|as an? (large )?language model|text-based AI" +
-        "|I['’]m (just|only) an AI|I am (just|only) an AI",
+/** The model naming itself, and saying it can't: both, so dictated words about AI stay words. */
+private val SELF = Regex(
+    "(just|only) an? (large )?language model|as an? (large )?language model" +
+        "|I['’]m (just|only) an AI|I am (just|only) an AI|I['’]m a text-based AI",
+    RegexOption.IGNORE_CASE)
+private val CANT = Regex(
+    "can['’]?t (help|assist)|cannot (help|assist)|(not|un)able to (help|assist|process)" +
+        "|don['’]t have the (ability|capacity)",
     RegexOption.IGNORE_CASE)
 
 /** Rambler answered a part of the dictation with a refusal twice ([isRefusal]); its audio is kept. */

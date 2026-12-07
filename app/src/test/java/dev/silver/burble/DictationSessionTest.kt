@@ -142,11 +142,29 @@ class DictationSessionTest {
         assertEquals(Result.success("part2 part4"), results.last())
     }
 
+    @Test fun aRefusalWhileRecordingSendsTheWholePartOnceItEnds() {
+        val s = session()
+        answer = { _, _ -> Result.success("hello") }
+        s.begin(0)
+        for (t in 0 until 10) {
+            s.audio(pcm(), t * 100L)
+            if (t == 3) sessions[0].onDone(Result.success("I'm just a language model and can't help with that."))
+        }
+        s.endAudio()
+
+        assertEquals(listOf(Result.success("hello")), results)
+        assertEquals(2, sessions.size)
+        assertEquals(10 * 3200 + 1, sessions[1].bytes.size())
+    }
+
     @Test fun refusalsAreOnlyShortCannedAnswers() {
         assertTrue(isRefusal("I'm just a language model and can't help with that."))
         assertTrue(isRefusal("I’m only an AI, so I can’t help with that."))
         assertFalse(isRefusal("Ask the agent to try a smaller language model for the tests."))
-        assertFalse(isRefusal("I'm just a language model ".repeat(20)))
+        assertTrue(isRefusal("I'm a text-based AI and can't assist with that."))
+        assertFalse(isRefusal("We should build a text-based AI for customer support."))
+        assertFalse(isRefusal("Tell it it's just a language model and to keep going."))
+        assertFalse(isRefusal("I'm just a language model and can't help with that. ".repeat(10)))
     }
 
     @Test fun aStoppedProcessLeavesAudioThatSendsAgain() {
