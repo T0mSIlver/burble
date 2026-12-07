@@ -32,21 +32,27 @@ enum class Edge { LEFT, RIGHT }
 data class Anchor(val edge: Edge, val fraction: Float)
 
 /**
- * Everything the overlay draws and listens on. [window] is the bubble's own window, always the
- * size of the largest bubble so it never resizes; [bubble] is the bubble as drawn in it; [touch]
- * takes the touches; [pill] holds an error's label beside the bubble.
+ * Everything the overlay draws and listens on. [window] is the bubble's own window, one size
+ * whatever the bubble's so it never resizes; [drawn] is the part of it the bubble may draw in, none
+ * past the safe area's edge; [bubble] is the bubble as drawn in it; [touch] takes the touches;
+ * [pill] holds an error's label beside the bubble.
  */
-data class BubbleLayout(val window: Box, val bubble: Box, val alpha: Float, val touch: Box, val pill: Box)
+data class BubbleLayout(val window: Box, val drawn: Box, val bubble: Box, val alpha: Float, val touch: Box, val pill: Box)
 
 /**
  * All of the bubble's geometry, in one pure function, so the windows, the drawing and the
  * settings preview can't disagree, and its invariants are tested over every input. Nothing here
  * depends on a window's size: Android applies a window's new size and its new place on different
- * frames, so a bubble that depended on one would jump.
+ * frames, so a bubble that depended on one would jump. It shows a window's new place and its new
+ * drawing on different frames too, so no change moves the bubble's window and what it draws at
+ * once: the window keeps a place of its own, [layout]'s overhang, and moves only with the bubble
+ * as a whole.
  */
 object Geometry {
     const val PAD_DP = 8f
     const val MAX_DP = 96f
+    /** The smallest bubble, as [dev.silver.burble.ui.MIN_SIZE]. */
+    const val MIN_DP = 40f
     const val INSET_DP = 4f
     const val MIN_TOUCH_DP = 48f
     const val DOT_DP = 12f
@@ -59,8 +65,25 @@ object Geometry {
     /** How far past full or the idle look a layout goes, as a share of the way between them. */
     const val OVERSHOOT = 0.03f
 
-    /** The bubble's window side: the largest bubble and room for its shadow. */
-    fun windowSide(density: Float) = (MAX_DP + 2 * PAD_DP) * density
+    /** The bubble's window height: the largest bubble and room for its shadow. */
+    fun windowHeight(density: Float) = (MAX_DP + 2 * PAD_DP) * density
+
+    /**
+     * The bubble's window width, dp: the largest bubble and room for its shadow, and for the size
+     * to go from the smallest to the largest or back with the window where it is.
+     */
+    const val WINDOW_WIDTH_DP = 2 * MAX_DP - MIN_DP + 2 * PAD_DP
+
+    fun windowWidth(density: Float) = WINDOW_WIDTH_DP * density
+
+    /** The overhangs that keep the full bubble and its shadow in the window, dp: from 0 to this. */
+    fun maxOverhang(sizeDp: Int) = WINDOW_WIDTH_DP - sizeDp - 2 * PAD_DP
+
+    /** The window as the bubble shows: the full bubble at its centre, the most room either way. */
+    fun centredOverhang(sizeDp: Int) = maxOverhang(sizeDp) / 2
+
+    /** At a drop on the other side: the overhang there that leaves the window where it is. */
+    fun overhangAcross(sizeDp: Int, overhang: Float) = maxOverhang(sizeDp) - overhang.coerceIn(0f, maxOverhang(sizeDp))
 
     /** The idle look's share of the full size. */
     fun idleScale(appearance: WhenIdle, sizeDp: Int) = when (appearance) {
@@ -74,6 +97,11 @@ object Geometry {
      * drags it. Every in-between layout is a straight interpolation of the two ends. A spring
      * passes the ends a little: up to [OVERSHOOT] past either still lays out on screen, so the
      * motion settles rather than stopping dead.
+     *
+     * [overhang] is how far the window reaches past the bubble's edge of the safe area, in dp as
+     * the size is: the window's own place, which the caller keeps. A new size keeps it, so only the drawing
+     * changes; a drop on the other side turns it [overhangAcross], so only the bubble's edge
+     * does, and the window stays where it was. Clamped to keep the full bubble in the window.
      */
     fun layout(
         screen: Screen,
@@ -83,12 +111,13 @@ object Geometry {
         progress: Float,
         idleOpacity: Float,
         drag: Pair<Float, Float> = 0f to 0f,
+        overhang: Float = centredOverhang(sizeDp),
     ): BubbleLayout {
         val d = screen.density
         val safe = screen.safe
         val s = sizeDp * d
         val pad = PAD_DP * d
-        val w = windowSide(d)
+        val w = windowHeight(d)
         val right = anchor.edge == Edge.RIGHT
         // Clamped for the largest bubble, so the centre doesn't move when the size does.
         val cy = (safe.top + anchor.fraction * safe.height).coerceIn(safe.top + w / 2, max(safe.top + w / 2, safe.bottom - w / 2))
@@ -107,13 +136,12 @@ object Geometry {
         // A drag keeps the whole bubble on screen.
         val dx = drag.first.coerceIn(s / 2 - fullX, screen.width - s / 2 - fullX)
         val dy = drag.second.coerceIn(s / 2 - cy, screen.height - s / 2 - cy)
-        // The full bubble's place in its window is the same on both edges: a drop on the other
-        // side moves the window only. Android shows a window's new place and its new drawing on
-        // different frames, so a new place in the window too would show the bubble 1 frame off
-        // by the difference. On the right, the window goes past the safe area by w - 2 pad - s,
-        // where nothing is drawn.
-        val wx = fullX - pad - s / 2
-        val window = Box(wx, cy - w / 2, wx + w, cy + w / 2).moved(dx, dy)
+        val o = overhang.coerceIn(0f, maxOverhang(sizeDp)) * d
+        val ww = windowWidth(d)
+        val wx = if (right) safe.right + o - ww else safe.left - o
+        val window = Box(wx, cy - w / 2, wx + ww, cy + w / 2).moved(dx, dy)
+        // Nothing drawn where the window overhangs the safe area.
+        val drawn = if (right) window.copy(right = window.right - o) else window.copy(left = window.left + o)
         val bubble = Box.centred(cx, cy, size, size).moved(dx, dy)
         val minTouch = MIN_TOUCH_DP * d
         val touch = if (p >= 1f && appearance != WhenIdle.FULL) {
@@ -135,7 +163,7 @@ object Geometry {
             .coerceIn(safe.left, max(safe.left, safe.right - pw))
         val pill = Box(pillLeft, pillTop, pillLeft + pw, pillTop + ph).moved(dx, dy)
         val alpha = (1f + (idleOpacity - 1f) * p).coerceIn(0f, 1f)
-        return BubbleLayout(window, bubble, alpha, touch, pill)
+        return BubbleLayout(window, drawn, bubble, alpha, touch, pill)
     }
 
     /** Where a bubble dropped with its full centre at [x], [y] belongs: the nearer side edge. */

@@ -69,10 +69,13 @@ import kotlin.math.roundToInt
  *
  * Three windows, so that nothing seen ever moves because a window changed size: Android applies a
  * window's new size and its new position on different frames, and a bubble drawn in a window that
- * grows or shrinks jumps for a frame. The bubble's own window has one size, the bubble's, and only
- * ever moves whole; it takes no touches. An invisible window over it takes them, as wide as the
- * bubble or, docked, as the strip by the edge. The error's label has a window of its own beside
- * the bubble.
+ * grows or shrinks jumps for a frame. The bubble's own window has one size, whatever the bubble's,
+ * and only ever moves whole; it takes no touches. It shows a window's new place and its new
+ * drawing on different frames too, so the bubble's window keeps a place of its own
+ * ([OverlayUi.overhang]) and moves only with the bubble as a whole: a new size or a drop on the
+ * other side changes what it draws or where it is, never both. An invisible window over it takes
+ * the touches, as wide as the bubble or, docked, as the strip by the edge. The error's label has a
+ * window of its own beside the bubble.
  *
  * A configuration change (rotation, fold, dark mode) only re-places the windows: the views, their
  * composition and the dictation all carry on.
@@ -151,7 +154,7 @@ class Overlay(
         PixelFormat.TRANSLUCENT,
     ).apply { this.title = title }
 
-    /** The bubble's window: the bubble's size, never touched. Its x and y place all three. */
+    /** The bubble's window: one size whatever the bubble's, never touched. Its x and y place all three. */
     private val params = overlayParams("Burble", WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)
     /** Watches touches elsewhere: Android says when one happens, not where, nor in which app. */
     private val touchParams = overlayParams("Burble touch", WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH)
@@ -201,6 +204,8 @@ class Overlay(
         }
         val frame = TouchFrame(context)
         ui.screen.value = screen()
+        // Nothing shows yet, so the window can start anywhere: centred on the full bubble.
+        ui.overhang.floatValue = Geometry.centredOverhang(Prefs.settings.value.bubbleSize)
         apply()
         try {
             windowManager.addView(view, params)
@@ -315,7 +320,8 @@ class Overlay(
     /** The geometry now, full or docked: the drawn bubble's own progress lives in its window. */
     private fun layout(progress: Float = if (ui.docked.value) 1f else 0f): BubbleLayout {
         val s = Prefs.settings.value
-        return Geometry.layout(ui.screen.value, ui.anchor.value, s.bubbleSize, s.whenIdle, progress, s.idleOpacity / 100f, ui.drag.value)
+        return Geometry.layout(ui.screen.value, ui.anchor.value, s.bubbleSize, s.whenIdle, progress, s.idleOpacity / 100f,
+            ui.drag.value, ui.overhang.floatValue)
     }
 
     /**
@@ -813,6 +819,10 @@ class Overlay(
         // To the nearer side edge, at the height it was dropped, from where it is now.
         val now = layout(0f).bubble
         val anchor = Geometry.anchorAt(ui.screen.value, now.centerX, now.centerY)
+        // On the other side, the window stays where it is.
+        if (anchor.edge != ui.anchor.value.edge) {
+            ui.overhang.floatValue = Geometry.overhangAcross(Prefs.settings.value.bubbleSize, ui.overhang.floatValue)
+        }
         ui.anchor.value = anchor
         ui.drag.value = 0f to 0f
         val home = layout(0f).bubble

@@ -4,7 +4,7 @@
 # goes through three sizes. A bubble that holds still prints one outer edge throughout.
 #
 #   tools/emulator/bubble-stays.sh pill right|left
-#   tools/emulator/bubble-stays.sh resize
+#   tools/emulator/bubble-stays.sh resize right|left
 #
 # Needs: a booted emulator with no lock screen, the debug APK built, ffmpeg, python3.
 set -e

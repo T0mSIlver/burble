@@ -53,7 +53,8 @@ Status: ✅ covered and passing, 👤 needs the phone, ❌ fails, open. **Lab**:
 | Rotation keeps the side and the share of the height | Unit `GeometryTest.rotationKeepsTheSideAndTheShareOfTheHeight` | ✅ |
 | Drag keeps it on screen; release docks at the nearer edge, at the drop height | Unit `GeometryTest.aDragKeepsTheBubbleOnScreenAndDropsWhereItWas`; emulator recording | ✅ |
 | Label comes and goes: the bubble doesn't move by a pixel, either side | Emulator `tools/emulator/bubble-stays.sh pill right|left` | ✅ |
-| Size changed while docked: the dot doesn't move | Emulator `tools/emulator/bubble-stays.sh resize` | ✅ |
+| Size changed while docked: the dot doesn't move, either side | Emulator `tools/emulator/bubble-stays.sh resize right|left` | ✅ |
+| A new size never moves the bubble's window, nor does a drop on the other side: Android shows a window's new place and its new drawing on different frames, so each change moves the window or what it draws, never both (no one-frame jump) | Unit `GeometryTest.aNewSizeNeverMovesTheWindow`, `aDropOnTheOtherSideKeepsTheWindowWhereItWas`; emulator `tools/emulator/bubble-stays.sh resize right|left`, drop recordings | ✅ |
 | Tap a docked dot: dictation starts at once | Emulator (tap inside the 48 dp strip) | ✅ |
 | Drag from the docked dot at the screen edge isn't taken by the back gesture | 👤 6 | 👤 |
 | Animations removed in Android's settings: everything lands at once | Code (`MotionDurationScale` on the overlay's scope; Compose follows the setting) | ✅ |

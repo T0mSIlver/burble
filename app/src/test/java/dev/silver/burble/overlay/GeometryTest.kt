@@ -65,17 +65,22 @@ class GeometryTest {
         }
     }
 
+    /** The full bubble and its shadow, which the window always draws whole. */
+    private fun shadowed(screen: Screen, anchor: Anchor, size: Int, look: WhenIdle): Box {
+        val full = Geometry.layout(screen, anchor, size, look, 0f, 1f).bubble
+        val pad = Geometry.PAD_DP * d
+        return Box(full.left - pad, full.top - pad, full.right + pad, full.bottom + pad)
+    }
+
     @Test fun nothingLeavesTheScreenOrGoesUnderBarsOrCutouts() = each { name, screen, anchor, size, look ->
         for (p in overshot) {
             val l = layout(screen, anchor, size, look, p)
             assertTrue("$name $p bubble", screen.safe.contains(l.bubble))
-            // The window goes past the safe area only on the right edge, past the full bubble and
-            // its padding: nothing is drawn there.
-            val drawnRight = l.window.left + (size + 2 * Geometry.PAD_DP) * d
-            val drawn = Box(l.window.left, l.window.top, minOf(l.window.right, drawnRight), l.window.bottom)
-            assertTrue("$name $p bubble drawn", drawn.contains(l.bubble))
-            assertTrue("$name $p window", screen.safe.contains(drawn))
-            if (anchor.edge == Edge.LEFT) assertTrue("$name $p window", screen.safe.contains(l.window))
+            // The window overhangs the safe area; what it draws doesn't.
+            assertTrue("$name $p drawn", screen.safe.contains(l.drawn))
+            assertTrue("$name $p drawn in the window", l.window.contains(l.drawn))
+            assertTrue("$name $p bubble drawn", l.drawn.contains(l.bubble))
+            assertTrue("$name $p shadow drawn", l.drawn.contains(shadowed(screen, anchor, size, look)))
             assertTrue("$name $p touch", screen.safe.contains(l.touch))
             assertTrue("$name $p pill", screen.safe.contains(l.pill))
         }
@@ -93,18 +98,45 @@ class GeometryTest {
     @Test fun theWindowNeverChangesSize() = each { name, screen, anchor, size, look ->
         for (p in overshot) {
             val l = layout(screen, anchor, size, look, p)
-            near("$name width", Geometry.windowSide(d), l.window.width)
-            near("$name height", Geometry.windowSide(d), l.window.height)
+            near("$name width", Geometry.windowWidth(d), l.window.width)
+            near("$name height", Geometry.windowHeight(d), l.window.height)
             assertTrue("$name $p bubble in window", l.window.contains(l.bubble))
         }
     }
 
-    @Test fun theFullBubbleHasTheSamePlaceInItsWindowOnBothEdges() = each { name, screen, anchor, size, look ->
-        if (anchor.edge == Edge.RIGHT) return@each
-        val l = layout(screen, anchor, size, look, 0f)
-        val r = layout(screen, Anchor(Edge.RIGHT, anchor.fraction), size, look, 0f)
-        near("$name x", r.bubble.centerX - r.window.left, l.bubble.centerX - l.window.left)
-        near("$name y", r.bubble.centerY - r.window.top, l.bubble.centerY - l.window.top)
+    @Test fun aNewSizeNeverMovesTheWindow() = each { name, screen, anchor, from, look ->
+        // As the bubble shows at one size and the user steps it through all the others.
+        val overhang = Geometry.centredOverhang(from)
+        val window = Geometry.layout(screen, anchor, from, look, 0f, 1f, overhang = overhang).window
+        for (size in sizes) for (p in overshot) {
+            val l = Geometry.layout(screen, anchor, size, look, p, 1f, overhang = overhang)
+            assertEquals("$name to $size at $p", window, l.window)
+            assertTrue("$name to $size at $p shadow drawn", l.drawn.contains(shadowed(screen, anchor, size, look)))
+        }
+    }
+
+    @Test fun aDropOnTheOtherSideKeepsTheWindowWhereItWas() {
+        for ((name, screen) in screens()) for (edge in Edge.entries) for (from in sizes) for (size in sizes) {
+            // Shown at one size, stepped to another, then dragged to the other side and let go
+            // there, as Overlay.release turns the overhang and the drag.
+            val anchor = Anchor(edge, 0.5f)
+            val overhang = Geometry.centredOverhang(from)
+            val across = screen.safe.width - 300f
+            val drag = (if (edge == Edge.RIGHT) -across else across) to 40f
+            val before = Geometry.layout(screen, anchor, size, WhenIdle.DOT, 0f, 1f, drag, overhang)
+            val other = Geometry.anchorAt(screen, before.bubble.centerX, before.bubble.centerY)
+            assertTrue("$name $edge $from $size: other side", other.edge != edge)
+            val turned = Geometry.overhangAcross(size, overhang)
+            val home = Geometry.layout(screen, other, size, WhenIdle.DOT, 0f, 1f, overhang = turned).bubble
+            val again = (before.bubble.centerX - home.centerX) to (before.bubble.centerY - home.centerY)
+            val after = Geometry.layout(screen, other, size, WhenIdle.DOT, 0f, 1f, again, turned)
+            near("$name $edge $from $size: window x", before.window.left, after.window.left)
+            near("$name $edge $from $size: window y", before.window.top, after.window.top)
+            near("$name $edge $from $size: bubble x", before.bubble.centerX, after.bubble.centerX)
+            // What it draws doesn't change either: the bubble, whole, where it was in the window.
+            assertTrue("$name $edge $from $size: drawn before", before.drawn.contains(before.bubble))
+            assertTrue("$name $edge $from $size: drawn after", after.drawn.contains(after.bubble))
+        }
     }
 
     @Test fun theTransitionIsOneInterpolation() = each { name, screen, anchor, size, look ->

@@ -150,6 +150,12 @@ internal class OverlayUi {
     val anchor = mutableStateOf(Anchor(Edge.RIGHT, 0.4f))
     /** How far a finger has dragged the bubble from its anchor, or the snap back's remainder. */
     val drag = mutableStateOf(0f to 0f)
+    /**
+     * The bubble's window's own place: how far it reaches past the bubble's edge, dp
+     * ([Geometry.layout]). Set as the bubble shows, kept through a new size, turned at a drop on
+     * the other side.
+     */
+    val overhang = mutableFloatStateOf(0f)
     val locked = mutableStateOf(false)
     val away = mutableStateOf(false)
     /** Use Burble went off: the bubble fades out, then its windows go. */
@@ -259,11 +265,12 @@ internal fun LiveBubble(ui: OverlayUi, onGone: () -> Unit) {
         if (ui.closing.value && visible.isIdle && !visible.currentState) onGone()
     }
     val density = LocalDensity.current
-    val side = Geometry.windowSide(density.density)
+    val width = Geometry.windowWidth(density.density)
+    val height = Geometry.windowHeight(density.density)
     val sizePx = with(density) { settings.bubbleSize.dp.toPx() }
     val layout = { p: Float ->
         Geometry.layout(ui.screen.value, ui.anchor.value, settings.bubbleSize, settings.whenIdle, p,
-            settings.idleOpacity / 100f, ui.drag.value)
+            settings.idleOpacity / 100f, ui.drag.value, ui.overhang.floatValue)
     }
     val motion = MaterialTheme.motionScheme
     // Out of a keyboard's mic key: the flight is its entrance, and it starts full size.
@@ -271,11 +278,13 @@ internal fun LiveBubble(ui: OverlayUi, onGone: () -> Unit) {
     LaunchedEffect(flight) { if (flight != null) progress.snapTo(0f) }
     // It shows and hides from its centre, full or at rest.
     val origin = placement(layout(if (atRest) 1f else 0f), sizePx, settings.whenIdle, 0f).centre
-        .let { TransformOrigin(it.x / side, it.y / side) }
-    // The full bubble and its padding: on the right edge, the window goes past the safe area
-    // after that, and nothing is drawn there ([Geometry.layout]).
-    val drawnPx = sizePx + 2 * Geometry.PAD_DP * density.density
-    Box(Modifier.size(with(density) { side.toDp() }).drawWithContent { clipRect(right = drawnPx) { this@drawWithContent.drawContent() } }) {
+        .let { TransformOrigin(it.x / width, it.y / height) }
+    Box(Modifier.size(with(density) { width.toDp() }, with(density) { height.toDp() }).drawWithContent {
+        // Where the window overhangs the safe area, nothing ([BubbleLayout.drawn]).
+        val l = layout(0f)
+        val left = l.window.left.roundToInt()
+        clipRect(left = l.drawn.left - left, right = l.drawn.right - left) { this@drawWithContent.drawContent() }
+    }) {
         AnimatedVisibility(
             visible,
             enter = if (flight != null) EnterTransition.None
@@ -755,7 +764,7 @@ internal fun OverlayContent(
     wave: WaveSlot,
 ) {
     val density = LocalDensity.current
-    val w = Geometry.windowSide(density.density)
+    val w = Geometry.windowHeight(density.density)
     val shown = look.shown()
     val sizeDp = side.value.roundToInt()
     val sizePx = with(density) { side.toPx() }
