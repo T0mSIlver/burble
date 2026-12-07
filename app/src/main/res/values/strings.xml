@@ -77,7 +77,7 @@
     <string name="hide_keyboard">Hide keyboard during dictation</string>
     <string name="hide_keyboard_hint">The keyboard returns after your text is inserted</string>
     <string name="pause_audio">Pause other audio</string>
-    <string name="pause_audio_hint">While you speak</string>
+    <string name="pause_audio_hint">While you dictate</string>
     <string name="languages">Languages</string>
     <string name="languages_hint">Choose the languages you speak. Burble expects the primary one first.</string>
     <string name="privacy">Privacy</string>
