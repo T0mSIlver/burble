@@ -117,6 +117,38 @@ class DictationSessionTest {
         assertEquals(Result.success("part0 part2"), results.last())
     }
 
+    @Test fun aRefusedPartIsSentAgainThenKeptForRetry() {
+        val s = session(DictationSession.Limits(switchFromMs = 1000, switchByMs = 1000))
+        val refusal = "I'm just a language model and can't help with that."
+        // Sessions 0 and 1 are the two parts; 2 resends part 0, 3 resends part 1.
+        var refuseSecond = true
+        answer = { i, _ ->
+            when {
+                i == 0 || (i == 1 && refuseSecond) || (i == 3 && refuseSecond) -> Result.success(refusal)
+                else -> Result.success("part$i")
+            }
+        }
+        s.begin(0)
+        for (t in 0 until 15) s.audio(pcm(), t * 100L)
+        s.endAudio()
+
+        // Part 0 transcribes on its resend; part 1 refuses twice and fails with its audio kept.
+        assertTrue(results.single().exceptionOrNull() is Refused)
+        assertEquals(4, sessions.size)
+        assertArrayEquals(sessions[1].bytes.toByteArray(), sessions[3].bytes.toByteArray())
+
+        refuseSecond = false
+        assertTrue(s.retry())
+        assertEquals(Result.success("part2 part4"), results.last())
+    }
+
+    @Test fun refusalsAreOnlyShortCannedAnswers() {
+        assertTrue(isRefusal("I'm just a language model and can't help with that."))
+        assertTrue(isRefusal("I’m only an AI, so I can’t help with that."))
+        assertFalse(isRefusal("Ask the agent to try a smaller language model for the tests."))
+        assertFalse(isRefusal("I'm just a language model ".repeat(20)))
+    }
+
     @Test fun aStoppedProcessLeavesAudioThatSendsAgain() {
         val dir = tmp.newFolder()
         val first = DictationSession(dir, newRecognizer = { done -> Fake(done).also { sessions.add(it) } }, onResult = { results.add(it) },

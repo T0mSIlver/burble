@@ -236,7 +236,7 @@ class S3Stream(
         Latency.mark("final result")
         // Gboard inserts on the final result, not when the stream closes after it.
         if (ended) {
-            Log.d(TAG, "final result, intent $intent")
+            Log.i(TAG, "final result, intent $intent, ${finalText!!.length} chars")
             complete(Result.success(finalText!!))
         }
     }

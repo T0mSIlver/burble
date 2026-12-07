@@ -24,6 +24,7 @@ Status: ✅ covered and passing, 👤 needs the phone, ❌ fails, open. **Lab**:
 | Nothing heard → the idle look at once, its words 2 s; no microphone → the same, words 4 s | Screenshot `OverlayScreenshotTest.looks`; emulator recording | ✅ |
 | Process stopped mid-dictation → "Dictation not sent" comes back, sends again | Unit `DictationSessionTest.aStoppedProcessLeavesAudioThatSendsAgain`, `nothingToRecoverFromAnEmptyFolder` | ✅ |
 | Dictation past 5 minutes chains server sessions, no audio lost | Unit `DictationSessionTest.longDictationChainsWithoutLosingAudio`, `switchesAtTheFirstQuietBufferInTheWindow` | ✅ |
+| A part Rambler answers with a refusal ("I'm just a language model…") is sent again; refused twice, it fails with its audio kept for retry | Unit `DictationSessionTest.aRefusedPartIsSentAgainThenKeptForRetry`, `refusalsAreOnlyShortCannedAnswers` | ✅ |
 | Encoder busy or hung: no audio lost, no hang | Unit `EncoderBackpressureTest` | ✅ |
 | Tap during Finishing does nothing; right after Inserted or Copied it starts listening | Code (`tapBubble`); emulator | ✅ |
 | Finishing: the light settles; Gboard's sweep only from 700 ms, so a quick finish shows none; with Remove animations, the settled light dimmed, no sweep | Screenshot `OverlayScreenshotTest.looks` (0.3, 1.2, 2.2 s; reduced motion) | ✅ |

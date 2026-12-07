@@ -54,6 +54,8 @@ class DictationSession(
         /** Null once its live session has failed: the audio then only goes to [file]. */
         var recognizer: Recognizer? = null
         var attempt = 0
+        /** Answers that were a refusal ([isRefusal]); the first is sent again by itself. */
+        var refusals = 0
         var recording = encoder != null
         var result: Result<String>? = null
     }
@@ -309,7 +311,16 @@ class DictationSession(
             seg.recognizer = null
             return
         }
-        seg.result = r
+        if (r.getOrNull()?.let(::isRefusal) == true) {
+            android.util.Log.w(TAG, "segment ${seg.index} came back as a refusal, ${seg.refusals + 1} time(s)")
+            // Rambler's model, not the words: sent again it usually transcribes. A second
+            // refusal fails the segment with its audio kept, for [retry].
+            if (++seg.refusals == 1 && !seg.recording) {
+                resend(seg)
+                return
+            }
+            seg.result = Result.failure(Refused())
+        } else seg.result = r
         reportIfDone()
     }
 
@@ -446,6 +457,23 @@ internal class Microphone : PcmSource {
         runCatching { record.release() }
     }
 }
+
+/**
+ * A canned refusal from the model behind Rambler, such as "I'm just a language model and can't
+ * help with that.", in place of a part's words: on a 5-minute part of a long dictation it came
+ * back instead of the transcript, and Burble typed it and deleted the audio. Only short texts
+ * count, so a dictation that mentions language models keeps its words.
+ */
+internal fun isRefusal(text: String): Boolean =
+    text.length < 300 && REFUSAL.containsMatchIn(text)
+
+private val REFUSAL = Regex(
+    "(just|only) an? (large )?language model|as an? (large )?language model|text-based AI" +
+        "|I['’]m (just|only) an AI|I am (just|only) an AI",
+    RegexOption.IGNORE_CASE)
+
+/** Rambler answered a part of the dictation with a refusal twice ([isRefusal]); its audio is kept. */
+class Refused : Exception("Rambler refused to transcribe a part")
 
 /** The audio of a dictation whose process stopped before its text arrived. */
 class Unsent : Exception("not sent before Burble stopped")
