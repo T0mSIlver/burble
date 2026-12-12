@@ -14,6 +14,7 @@ class App : Application() {
         S3.watchNetwork(this)
         // A dictation this process's predecessor didn't deliver waits on the bubble.
         Dictation.recover(this)
+        Kept.expire(this)
         // Other apps' audio pauses while the microphone listens, and plays on after.
         MainScope().launch {
             combine(Dictation.state, Prefs.settings.map { it.pauseAudio }) { st, on -> st == Dictation.State.Listening && on }

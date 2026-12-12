@@ -7,6 +7,17 @@
     <string name="mic_finishing">Transcribing…</string>
     <string name="mic_stop">Stop</string>
     <string name="mic_cancel">Cancel</string>
+    <!-- A failed dictation the user closed, kept for an hour (Kept). %s is the time it is deleted. -->
+    <string name="kept_channel">Failed dictations</string>
+    <string name="kept_title">Dictation not sent</string>
+    <string name="kept_text">Burble deletes it at %s</string>
+    <string name="kept_failed_again">It failed again. Burble deletes it at %s</string>
+    <string name="kept_sending">Sending dictation…</string>
+    <string name="kept_send">Send again</string>
+    <string name="kept_delete">Delete</string>
+    <string name="kept_copied">Copied to the clipboard</string>
+    <string name="kept_gone">The dictation was deleted</string>
+    <string name="kept_no_words">No words in the dictation</string>
     <string name="tile_label">Burble</string>
     <string name="tile_needs_service">Set up in the app</string>
     <string name="overlay_start">Start dictation</string>
@@ -78,6 +89,9 @@
     <string name="hide_keyboard_hint">The keyboard returns after your text is inserted</string>
     <string name="pause_audio">Pause other audio</string>
     <string name="pause_audio_hint">While you dictate</string>
+    <string name="keep_failed">Keep failed dictations</string>
+    <string name="keep_failed_hint">If you close a failed dictation, a notification lets you send it again for 1 hour</string>
+    <string name="keep_failed_notifications">Turn on notifications for Burble to use this</string>
     <string name="languages">Languages</string>
     <string name="languages_hint">Choose the languages you speak. Burble expects the primary one first.</string>
     <string name="privacy">Privacy</string>

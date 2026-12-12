@@ -23,7 +23,8 @@ import java.io.FileOutputStream
  * [onResult] runs on a network or recording thread, again after each [retry].
  */
 class DictationSession(
-    private val dir: File,
+    /** Where the audio is written; [Kept] moves it out before a cancel deletes it. */
+    val dir: File,
     private val newRecognizer: (onDone: (Result<String>) -> Unit) -> Recognizer,
     private val onResult: (Result<String>) -> Unit,
     /** The wave's level every 32 ms, 0..1: the voice against the room ([VoiceLevel]). */
@@ -297,7 +298,10 @@ class DictationSession(
     private fun resend(seg: Segment) {
         val r = connect(seg)
         seg.recognizer = r
-        r.feed(seg.file.readBytes())
+        val bytes = seg.file.readBytes()
+        // All at once, where a live session gets its audio as it is spoken.
+        android.util.Log.i(TAG, "segment ${seg.index} sent again from its file, attempt ${seg.attempt}, ${bytes.size} bytes")
+        r.feed(bytes)
         r.finish()
     }
 
@@ -305,7 +309,7 @@ class DictationSession(
         if (cancelled || attempt != seg.attempt) return
         if (r.isFailure && seg.recording) {
             // The rest of this segment's audio goes to its file only, and is sent when it ends.
-            android.util.Log.w(TAG, "segment ${seg.index} failed while recording", r.exceptionOrNull())
+            android.util.Log.w(TAG, "segment ${seg.index} failed while recording: ${r.exceptionOrNull()?.let(::describe)}")
             seg.recognizer = null
             return
         }

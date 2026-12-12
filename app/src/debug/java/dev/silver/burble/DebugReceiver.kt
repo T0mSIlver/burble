@@ -9,7 +9,7 @@ import android.content.Intent
  *
  *     adb shell am broadcast -n dev.silver.burble/.DebugReceiver --es text 'Hello there'
  *     adb shell am broadcast -n dev.silver.burble/.DebugReceiver --ef level 0.8
- *     adb shell am broadcast -n dev.silver.burble/.DebugReceiver --es do start|stop|retry|fake
+ *     adb shell am broadcast -n dev.silver.burble/.DebugReceiver --es do start|stop|retry|fake|cancel|kept-send|kept-delete
  *     adb shell am broadcast -n dev.silver.burble/.DebugReceiver --es error NOTHING_HEARD
  *     adb shell am broadcast -n dev.silver.burble/.DebugReceiver --ei size 80
  *     adb shell am broadcast -n dev.silver.burble/.DebugReceiver --es do clip --ei ms 4300 --ei stop 300
@@ -39,6 +39,10 @@ class DebugReceiver : BroadcastReceiver() {
             "start" -> Dictation.start(context)
             "stop" -> Dictation.stop()
             "retry" -> Dictation.retry()
+            // As ✕ does, and as the kept dictation's notification buttons do.
+            "cancel" -> Dictation.cancel()
+            "kept-send" -> Kept.send(context)
+            "kept-delete" -> Kept.delete(context)
             "fake" -> Dictation.fakeListening()
             "clip" -> {
                 val file = java.io.File(context.filesDir, "clip.pcm")

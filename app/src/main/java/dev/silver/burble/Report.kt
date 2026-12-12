@@ -14,7 +14,7 @@ import java.time.format.DateTimeFormatter
  */
 object Report {
     /** Tags whose lines carry no dictated text. S3DBG, debug-only, can include transcripts. */
-    private val TAGS = listOf("Dictation", "DictationSession", "Insert", "MicService", "Overlay", "Updater", "OggOpusEncoder", "S3Stream")
+    private val TAGS = listOf("Dictation", "DictationSession", "Insert", "MicService", "Overlay", "Updater", "OggOpusEncoder", "S3Stream", "Kept")
     private const val MAX_LOG = 4000
 
     class Draft(val phone: String, val log: String) {

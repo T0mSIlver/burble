@@ -9,6 +9,7 @@ is in the planning repo's spec/ux.md.
 | Machine | Type | States | Moved by | Checked by |
 |---|---|---|---|---|
 | A dictation | `Dictation.State` | Idle, Listening, Finishing, Done, Error (with `canRetry`, its audio is kept and it waits for a tap or ✕) | `Dictation.toggle`, `stop`, `retry`, `cancel`, `recover`, `acknowledge`, the session's result | `tools/emulator/*.sh` |
+| A failed dictation kept after ✕ | `Kept` (folder under no_backup/kept, `sendingDir`) | none, waiting, sending, failed again | `Dictation.cancel`, the notification's Send again and Delete, a swipe, the hour, the app's start | by hand (emulator, Pixel 7) |
 | What the bubble draws | `Look` (overlay) | one per dictation state, Done split into Done and Copied | `Dictation.State.look()` | `OverlayScreenshotTest`, `TransitionScreenshotTest` |
 | A finger on the bubble | `Touch` (overlay) | NONE, PRESSED, DRAGGING | the touch window's events, a turn of the screen | `tools/emulator/dock-anim.sh` |
 | The bubble at rest | `Rest` (overlay) | AWAKE, WAITING (2 s untouched count), RESTING | `LiveBubble`, a touch or scroll elsewhere | `RestsEarlyTest`, `dock-anim.sh` |

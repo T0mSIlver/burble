@@ -10,6 +10,7 @@ import android.net.Uri
 import android.os.PowerManager
 import android.provider.Settings
 import dev.silver.burble.InsertionService
+import dev.silver.burble.Kept
 
 /** What the app may do right now; read again whenever the user comes back from Settings. */
 data class Access(
@@ -25,6 +26,8 @@ data class Access(
      * probably blocks it until the user allows restricted settings.
      */
     val restricted: Boolean,
+    /** Burble may post notifications, which "Keep failed dictations" needs. */
+    val notifications: Boolean = true,
 ) {
     /** The accessibility service hosts the bubble, the accessibility button and insertion. */
     val ready get() = microphone && insertion && !stopped
@@ -44,6 +47,7 @@ object Permissions {
         stopped = insertion(context) && !connected,
         battery = context.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(context.packageName),
         restricted = restricted(context),
+        notifications = Kept.notificationsOn(context),
     )
 
     private fun granted(context: Context, permission: String) =
@@ -71,6 +75,10 @@ object Permissions {
         if (fromFile) sp.edit().putBoolean("fromFile", true).apply()
         return fromFile
     }
+
+    /** Burble's notification settings, where notifications blocked for good are turned on. */
+    fun notificationSettings(context: Context) =
+        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
 
     fun accessibilitySettings() = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
 

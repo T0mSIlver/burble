@@ -76,6 +76,7 @@ class HomeActions(
     val reportProblem: () -> Unit,
     val copy: (String) -> Unit = {},
     val closeReport: () -> Unit = {},
+    val requestNotifications: () -> Unit = {},
 ) {
     companion object {
         val None = HomeActions(AccessActions.None, {}, {}, {}, {}, {})
@@ -186,7 +187,7 @@ fun Home(
     PageStack(stack, onBack = back, Modifier.fillMaxSize()) { p ->
         when (p) {
             Page.HOME -> HomeMain()
-            Page.ADVANCED -> Advanced(settings, keyboard, actions, onLanguages = { open(Page.LANGUAGES) }, onBack = close(p))
+            Page.ADVANCED -> Advanced(settings, keyboard, access.notifications, actions, onLanguages = { open(Page.LANGUAGES) }, onBack = close(p))
             Page.LANGUAGES -> LanguagesScreen(
                 current = settings.languages,
                 onDone = { tags -> set { it.copy(languages = tags, languagesFromKeyboard = false) }; close(p)() },

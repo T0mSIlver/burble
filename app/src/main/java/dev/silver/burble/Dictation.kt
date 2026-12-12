@@ -153,6 +153,8 @@ object Dictation {
 
     /** Drops the dictation without delivering anything. */
     fun cancel() {
+        val waiting = (_state.value as? State.Error)?.canRetry == true
+        app?.let { a -> session?.takeIf { waiting && Kept.allowed(a) }?.let { Kept.keep(a, it.dir) } }
         session?.cancel()
         session = null
         target = null
@@ -269,7 +271,7 @@ object Dictation {
         val next = r.fold(
             onSuccess = { State.Error(ErrorKind.NOTHING_HEARD) },
             onFailure = { e ->
-                android.util.Log.e(TAG, "dictation failed", e)
+                android.util.Log.e(TAG, "dictation failed: ${kindOf(e)}, ${describe(e)}")
                 State.Error(kindOf(e), e.message?.take(120), canRetry = retryable)
             },
         )
@@ -368,7 +370,7 @@ object Dictation {
             .onFailure { Log.w(TAG, "couldn't save the request", it) }
     }
 
-    private fun loadRequest(dir: File): S3Request {
+    internal fun loadRequest(dir: File): S3Request {
         val p = Properties()
         runCatching { File(dir, REQUEST).inputStream().use(p::load) }
         val language = p.getProperty("language") ?: return S3Request(language = Locale.getDefault().toLanguageTag())

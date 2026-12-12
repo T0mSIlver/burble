@@ -36,6 +36,9 @@
         <receiver
             android:name=".updater.InstallReceiver"
             android:exported="false" />
+        <receiver
+            android:name=".KeptReceiver"
+            android:exported="false" />
 
         <service
             android:name=".MicService"

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.KeyboardHide
 import androidx.compose.material.icons.outlined.MusicOff
 import androidx.compose.material.icons.outlined.RecordVoiceOver
@@ -34,13 +35,15 @@ import dev.silver.burble.Settings
 
 /**
  * What most people never change: the dictation languages, which follow the keyboard unless the
- * user picks their own on [LanguagesScreen], the keyboard and other apps' audio while dictating.
+ * user picks their own on [LanguagesScreen], the keyboard and other apps' audio while dictating,
+ * and whether a failed dictation is kept to send again ([dev.silver.burble.Kept]).
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun Advanced(
     settings: Settings,
     keyboard: List<String>,
+    notifications: Boolean,
     actions: HomeActions,
     onLanguages: () -> Unit,
     onBack: () -> Unit,
@@ -68,6 +71,13 @@ fun Advanced(
                 },
                 switchRow(Icons.Outlined.MusicOff, stringResource(R.string.pause_audio), stringResource(R.string.pause_audio_hint), settings.pauseAudio) { on ->
                     set { it.copy(pauseAudio = on) }
+                },
+                // Kept audio is reached only from a notification: on without them, the row says so.
+                switchRow(Icons.Outlined.History, stringResource(R.string.keep_failed),
+                    stringResource(if (settings.keepFailed && !notifications) R.string.keep_failed_notifications else R.string.keep_failed_hint),
+                    settings.keepFailed) { on ->
+                    set { it.copy(keepFailed = on) }
+                    if (on && !notifications) actions.requestNotifications()
                 },
             ))
         }

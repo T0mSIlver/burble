@@ -50,6 +50,8 @@ fun BurbleApp() {
 
     val open = { intent: Intent -> context.startActivity(intent) }
     var micAsked by rememberSaveable { mutableStateOf(false) }
+    var notificationsAsked by rememberSaveable { mutableStateOf(false) }
+    val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { access = Permissions.read(context) }
     // Survives rotation and the trip to the browser.
     var report by rememberSaveable(stateSaver = DraftSaver) { mutableStateOf<Report.Draft?>(null) }
     val askMic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { access = Permissions.read(context) }
@@ -99,6 +101,13 @@ fun BurbleApp() {
                     context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("report", body))
                 },
                 closeReport = { report = null },
+                requestNotifications = {
+                    // As with the microphone: after a refusal, and for a blocked channel, only Settings can turn them on.
+                    val granted = context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                    val blocked = notificationsAsked && (context as? Activity)?.shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS) == false
+                    if (granted || blocked) open(Permissions.notificationSettings(context)) else askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    notificationsAsked = true
+                },
             ),
             version = Updater.installedVersion(context),
             keyboard = keyboard,
